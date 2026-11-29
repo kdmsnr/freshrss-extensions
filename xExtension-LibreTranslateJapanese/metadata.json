@@ -1,0 +1,8 @@
+{
+  "name": "LibreTranslate Japanese",
+  "author": "Local",
+  "description": "Translate an individual article from English to Japanese using a local LibreTranslate container.",
+  "version": "0.1.0",
+  "entrypoint": "LibreTranslateJapanese",
+  "type": "user"
+}

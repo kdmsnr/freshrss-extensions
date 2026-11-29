@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="UTF-8">
+<title>LibreTranslate Japanese browser test</title>
+<script id="jsonVars" type="application/json">{"extensions":{"libretranslateJapanese":{"csrf":"fixture-token","endpoint":"?c=LibreTranslateJapanese&a=translate"}}}</script>
+<div id="global">
+  <article class="flux" id="first"><div class="flux_content"><div class="text"><p>First &amp; only article.</p></div></div></article>
+  <article class="flux" id="second"><div class="flux_content"><div class="text"><p>Second article.</p></div></div></article>
+</div>
+<div id="test-result">WAITING</div>
+<script>
+const requests = [];
+window.fetch = async (url, options) => {
+  requests.push([url, options]);
+  if (requests.length === 2) return new Response('{"error":"テストエラー"}', {status: 502});
+  return new Response(JSON.stringify({translation: '日本語訳 <img src="bad">'}));
+};
+</script>
+<script src="../xExtension-LibreTranslateJapanese/static/translate-ja.js"></script>
+<script>
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+function ok(test, label) { if (!test) throw new Error(label); }
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const first = document.querySelector('#first .ltja-button');
+    const second = document.querySelector('#second .ltja-button');
+    ok(first && second && requests.length === 0, 'mount, no automatic requests');
+    first.click();
+    await tick();
+    const rendered = document.querySelector('#first .ltja-result');
+    ok(!rendered.hidden && document.querySelector('#second .ltja-result').hidden, 'first only');
+    ok(!rendered.querySelector('img') && rendered.textContent.includes('<img'), 'translation treated as plain text');
+    ok(requests[0][1].body.get('article_text') === 'First & only article.', 'original text only');
+    ok(requests[0][1].body.get('_csrf') === 'fixture-token' && requests[0][1].credentials === 'same-origin', 'authenticated same-origin request');
+    first.click();
+    ok(rendered.hidden, 'hide');
+    first.click();
+    ok(!rendered.hidden && requests.length === 1, 'show without new request');
+    second.click();
+    await tick();
+    ok(!second.disabled && document.querySelector('#second .ltja-status').textContent === 'テストエラー', 'visible error, retry available');
+    second.click();
+    await tick();
+    ok(!document.querySelector('#second .ltja-result').hidden, 'retry');
+    const dynamic = document.createElement('article');
+    dynamic.className = 'flux';
+    dynamic.innerHTML = '<div class="flux_content"><div class="text">New article.</div></div>';
+    document.getElementById('global').append(dynamic);
+    await tick();
+    ok(dynamic.querySelectorAll('.ltja-button').length === 1, 'new article gets one button');
+    document.getElementById('test-result').textContent = 'PASS';
+  } catch (err) {
+    document.getElementById('test-result').textContent = 'FAIL: ' + err.message;
+  }
+});
+</script>
+</html>
