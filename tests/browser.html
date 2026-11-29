@@ -1,11 +1,42 @@
 <!doctype html>
 <html lang="ja">
 <meta charset="UTF-8">
-<title>LibreTranslate Japanese browser test</title>
-<script id="jsonVars" type="application/json">{"extensions":{"libretranslateJapanese":{"csrf":"fixture-token","endpoint":"?c=LibreTranslateJapanese&a=translate"}}}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LibreTranslate browser test</title>
+<link rel="stylesheet" href="../xExtension-LibreTranslate/static/translate.css">
+<script id="jsonVars" type="application/json">{"extensions":{"libretranslate":{"csrf":"fixture-token","endpoint":"?c=LibreTranslate&a=translate","shortcut":"y"}}}</script>
 <div id="global">
-  <article class="flux" id="first"><div class="flux_content"><div class="text"><p>First &amp; only article.</p></div></div></article>
-  <article class="flux" id="second"><div class="flux_content"><div class="text"><p>Second article.</p></div></div></article>
+  <main id="stream" class="normal hide_posts">
+    <div class="flux" id="first">
+      <ul class="horizontal-list flux_header has-date">
+        <li class="item titleAuthorSummaryDate">
+          <a class="item-element title" href="#original">First &amp; <em>only</em> headline <span class="author">A. Writer</span></a>
+          <span class="item-element date"><time datetime="2026-11-29">11月29日</time></span>
+        </li>
+      </ul>
+      <article class="flux_content">
+        <div class="content">
+          <header><h1 class="title"><a class="go_website" href="#original">First &amp; only headline</a></h1></header>
+          <div class="text"><p>First article body.</p></div>
+        </div>
+        <footer><ul class="horizontal-list bottom">
+          <li class="item share"><button type="button" class="item-element as-link">共有</button></li>
+          <li class="item link"><a class="item-element" href="#first">元の記事</a></li>
+        </ul></footer>
+      </article>
+    </div>
+  </main>
+  <div class="reader">
+    <div class="flux" id="second">
+      <article class="flux_content">
+        <div class="content"><header>
+          <h1 class="title"><a class="go_website" href="#original-2">Second headline</a></h1>
+          <div class="subtitle horizontal-list"><div class="item date"><time datetime="2026-11-29">11月29日</time></div></div>
+        </header><div class="text"><p>Second article body.</p></div></div>
+        <footer><ul class="horizontal-list bottom"><li class="item share"></li></ul></footer>
+      </article>
+    </div>
+  </div>
 </div>
 <div id="test-result">WAITING</div>
 <script>
@@ -16,38 +47,67 @@ window.fetch = async (url, options) => {
   return new Response(JSON.stringify({translation: '日本語訳 <img src="bad">'}));
 };
 </script>
-<script src="../xExtension-LibreTranslateJapanese/static/translate-ja.js"></script>
+<script src="../xExtension-LibreTranslate/static/translate.js"></script>
 <script>
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 function ok(test, label) { if (!test) throw new Error(label); }
+async function waitForTranslation(button) {
+  const deadline = performance.now() + 3000;
+  while (button.disabled && performance.now() < deadline) await tick();
+  ok(!button.disabled, 'translation request finished');
+}
+async function translate(button) {
+  button.click();
+  await waitForTranslation(button);
+}
 document.addEventListener('DOMContentLoaded', async () => {
   try {
-    const first = document.querySelector('#first .ltja-button');
-    const second = document.querySelector('#second .ltja-button');
+    const row = document.querySelector('#first .flux_header');
+    const link = row.querySelector('a.title');
+    const author = link.querySelector('.author');
+    const emphasis = link.querySelector('em');
+    row.addEventListener('click', () => row.parentElement.classList.toggle('active'));
+    const first = row.querySelector('.date > .ltja-button');
+    const second = document.querySelector('#second header .date > .ltja-button');
     ok(first && second && requests.length === 0, 'mount, no automatic requests');
-    first.click();
-    await tick();
-    const rendered = document.querySelector('#first .ltja-result');
-    ok(!rendered.hidden && document.querySelector('#second .ltja-result').hidden, 'first only');
-    ok(!rendered.querySelector('img') && rendered.textContent.includes('<img'), 'translation treated as plain text');
-    ok(requests[0][1].body.get('article_text') === 'First & only article.', 'original text only');
+    ok(document.querySelectorAll('.ltja-button').length === 2, 'one action per article');
+    await translate(first);
+    ok(!row.parentElement.classList.contains('active'), 'article stays collapsed');
+    ok(document.querySelector('#second .go_website').textContent === 'Second headline', 'first only');
+    ok(!link.querySelector('img') && link.querySelector('[lang=ja]').textContent.includes('<img'), 'translation treated as plain text');
+    ok(link.getAttribute('href') === '#original' && link.querySelector('.author') === author, 'link and author preserved');
+    ok(requests[0][1].body.get('article_title') === 'First & only headline' && !requests[0][1].body.has('article_text'), 'title only');
     ok(requests[0][1].body.get('_csrf') === 'fixture-token' && requests[0][1].credentials === 'same-origin', 'authenticated same-origin request');
     first.click();
-    ok(rendered.hidden, 'hide');
+    ok(link.querySelector('em') === emphasis && link.textContent === 'First & only headline A. Writer', 'original headline restored');
     first.click();
-    ok(!rendered.hidden && requests.length === 1, 'show without new request');
-    second.click();
-    await tick();
+    ok(link.querySelector('[lang=ja]') && requests.length === 1, 'show without new request');
+    await translate(second);
     ok(!second.disabled && document.querySelector('#second .ltja-status').textContent === 'テストエラー', 'visible error, retry available');
-    second.click();
-    await tick();
-    ok(!document.querySelector('#second .ltja-result').hidden, 'retry');
+    await translate(second);
+    ok(document.querySelector('#second .go_website [lang=ja]'), 'retry');
     const dynamic = document.createElement('article');
     dynamic.className = 'flux';
-    dynamic.innerHTML = '<div class="flux_content"><div class="text">New article.</div></div>';
+    dynamic.innerHTML = '<ul class="flux_header"><li class="item titleAuthorSummaryDate"><a class="title">New headline</a><span class="date"><time>Today</time></span></li></ul>';
     document.getElementById('global').append(dynamic);
     await tick();
-    ok(dynamic.querySelectorAll('.ltja-button').length === 1, 'new article gets one button');
+    ok(dynamic.querySelectorAll('.date > .ltja-button').length === 1, 'new row gets one button before its body loads');
+    function press(target, key, options = {}) {
+      return target.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, ...options}));
+    }
+    ok(press(document.body, 'y'), 'no current article');
+    dynamic.classList.add('current');
+    const search = document.createElement('input');
+    document.body.append(search);
+    ok(press(search, 'y') && press(document.body, 'u') && press(document.body, 'y', {ctrlKey: true}) &&
+      press(document.body, 'y', {isComposing: true}) && press(document.body, 'y', {repeat: true}), 'pass through unrelated keystrokes');
+    ok(!press(document.body, 'y'), 'translate selected article with configured key');
+    const dynamicButton = dynamic.querySelector('.ltja-button');
+    await waitForTranslation(dynamicButton);
+    ok(requests.length === 4 && requests[3][1].body.get('article_title') === 'New headline', 'only selected title sent');
+    ok(dynamic.querySelector('.title [lang=ja]') && !dynamic.classList.contains('active'), 'translated while collapsed');
+    ok(!press(document.body, 'y') && dynamic.querySelector('.title').textContent === 'New headline', 'shortcut restores original');
+    ok(requests.length === 4, 'no extra request on toggle');
     document.getElementById('test-result').textContent = 'PASS';
   } catch (err) {
     document.getElementById('test-result').textContent = 'FAIL: ' + err.message;

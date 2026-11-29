@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-final class FreshExtension_LibreTranslateJapanese_Controller extends FreshRSS_ActionController {
+final class FreshExtension_LibreTranslate_Controller extends FreshRSS_ActionController {
 	public function translateAction(): void {
 		if (!FreshRSS_Auth::hasAccess()) {
 			$this->respond(403, ['error' => 'FreshRSSにログインしてください。']);
@@ -14,12 +14,21 @@ final class FreshExtension_LibreTranslateJapanese_Controller extends FreshRSS_Ac
 		if (!FreshRSS_Auth::isCsrfOk()) {
 			$this->respond(403, ['error' => 'ページを再読み込みしてください。']);
 		}
-		$text = $_POST['article_text'] ?? null;
-		if (!is_string($text) || trim($text) === '' || preg_match('//u', $text) !== 1) {
-			$this->respond(400, ['error' => '翻訳できる本文がありません。']);
+		$texts = [];
+		foreach (['article_title', 'article_text'] as $field) {
+			if (array_key_exists($field, $_POST)) {
+				$text = $_POST[$field];
+				if (!is_string($text) || trim($text) === '' || preg_match('//u', $text) !== 1) {
+					$this->respond(400, ['error' => '翻訳対象のテキストを読み取れませんでした。']);
+				}
+				$texts[] = $text;
+			}
 		}
-		if (strlen($text) > 48000) {
-			$this->respond(413, ['error' => '記事本文が長すぎます（上限48KB）。']);
+		if ($texts === []) {
+			$this->respond(400, ['error' => '翻訳するテキストがありません。']);
+		}
+		if (array_sum(array_map('strlen', $texts)) > 48000) {
+			$this->respond(413, ['error' => '翻訳するテキストが長すぎます（上限48KB）。']);
 		}
 		if (session_status() === PHP_SESSION_ACTIVE) {
 			session_write_close();
@@ -27,9 +36,17 @@ final class FreshExtension_LibreTranslateJapanese_Controller extends FreshRSS_Ac
 		if (!function_exists('curl_init')) {
 			$this->respond(500, ['error' => 'FreshRSSのPHPでcURLが有効になっていません。']);
 		}
-		// Fixed internal destination. No user-supplied URL, HTTP proxy or redirect.
-		$encoded = json_encode(['q' => $text, 'source' => 'en', 'target' => 'ja', 'format' => 'text']);
-		$curl = curl_init('http://libretranslate:5000/translate');
+		$extension = Minz_ExtensionManager::findExtension('LibreTranslate');
+		if (!$extension instanceof LibreTranslateExtension) {
+			$this->respond(500, ['error' => '翻訳の設定を読み込めませんでした。']);
+		}
+		$preferences = $extension->preferences();
+		$batch = count($texts) > 1;
+		$encoded = json_encode([
+			'q' => $batch ? $texts : $texts[0],
+			'source' => $preferences['source'], 'target' => $preferences['target'], 'format' => 'text',
+		]);
+		$curl = curl_init($extension->translateUrl());
 		if ($encoded === false || $curl === false) {
 			$this->respond(500, ['error' => '翻訳リクエストを作成できませんでした。']);
 		}
@@ -54,10 +71,16 @@ final class FreshExtension_LibreTranslateJapanese_Controller extends FreshRSS_Ac
 		}
 		$decoded = json_decode($body, true);
 		$result = is_array($decoded) ? ($decoded['translatedText'] ?? null) : null;
-		if (!is_string($result) || trim($result) === '') {
+		$translations = $batch ? $result : [$result];
+		if (!is_array($translations) || !array_is_list($translations) || count($translations) !== count($texts)) {
 			$this->respond(502, ['error' => 'LibreTranslateから訳文が返りませんでした。']);
 		}
-		$this->respond(200, ['translation' => $result]);
+		foreach ($translations as $translation) {
+			if (!is_string($translation) || trim($translation) === '') {
+				$this->respond(502, ['error' => 'LibreTranslateから訳文が返りませんでした。']);
+			}
+		}
+		$this->respond(200, $batch ? ['translations' => $translations] : ['translation' => $translations[0]]);
 	}
 
 	private function respond(int $status, array $payload): never {

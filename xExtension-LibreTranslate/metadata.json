@@ -1,0 +1,8 @@
+{
+  "name": "LibreTranslate",
+  "author": "Local",
+  "description": "Translate article titles and body text with LibreTranslate.",
+  "version": "0.3.0",
+  "entrypoint": "LibreTranslate",
+  "type": "user"
+}

@@ -1,0 +1,53 @@
+<?php
+declare(strict_types=1);
+/** @var LibreTranslateExtension $this */
+$action = _url('extension', 'configure', 'e', urlencode($this->getName()));
+$preferences = $this->preferences();
+$languages = $this->languageChoices();
+$supportedTargets = $languages['pairs'][$preferences['source']] ?? null;
+$escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+?>
+<form action="<?= $action ?>" method="post">
+	<input type="hidden" name="_csrf" value="<?= FreshRSS_Auth::csrfToken() ?>" />
+	<?php foreach ([
+		'part' => ['翻訳対象', LibreTranslateExtension::PARTS],
+		'source' => ['翻訳元の言語', $languages['sources'] + [$preferences['source'] => $preferences['source'] . '（現在の設定）']],
+		'target' => ['翻訳先の言語', $languages['targets'] + [$preferences['target'] => $preferences['target'] . '（現在の設定）']],
+	] as $key => [$label, $choices]) { ?>
+	<div class="form-group">
+		<label class="group-name" for="ltja-<?= $key ?>"><?= $label ?></label>
+		<div class="group-controls">
+			<select id="ltja-<?= $key ?>" name="<?= $key ?>" required>
+			<?php foreach ($choices as $code => $name) { ?>
+				<option value="<?= $escape($code) ?>"
+					<?= $key === 'source' && isset($languages['pairs'][$code]) ? 'data-targets="' . $escape(implode(' ', $languages['pairs'][$code])) . '"' : '' ?>
+					<?= $key === 'target' && $supportedTargets !== null && !in_array($code, $supportedTargets, true) && $code !== $preferences['target'] ? 'disabled' : '' ?>
+					<?= $code === $preferences[$key] ? 'selected' : '' ?>><?= $escape($name) ?></option>
+			<?php } ?>
+			</select>
+		</div>
+	</div>
+	<?php } ?>
+	<?php if ($languages['targets'] === []) { ?>
+	<p class="alert alert-warn">対応言語を取得できませんでした。接続先を確認して、設定画面を開き直してください。</p>
+	<?php } ?>
+	<div class="form-group form-actions">
+		<div class="group-controls"><button type="submit" class="btn btn-important">翻訳の設定を保存</button></div>
+	</div>
+</form>
+<?php if (FreshRSS_Auth::hasAccess('admin')) { ?>
+<form action="<?= $action ?>" method="post">
+	<input type="hidden" name="_csrf" value="<?= FreshRSS_Auth::csrfToken() ?>" />
+	<div class="form-group">
+		<label class="group-name" for="ltja-url">翻訳APIのURL</label>
+		<div class="group-controls">
+			<input type="url" id="ltja-url" name="translate_url" class="w100" aria-describedby="ltja-url-help"
+				value="<?= htmlspecialchars($this->translateUrl(), ENT_QUOTES, 'UTF-8') ?>" />
+			<p id="ltja-url-help">FreshRSSから接続できる翻訳APIのURLをパスまで入力してください。空欄で保存すると既定値 <code><?= LibreTranslateExtension::DEFAULT_TRANSLATE_URL ?></code> に戻ります。</p>
+		</div>
+	</div>
+	<div class="form-group form-actions">
+		<div class="group-controls"><button type="submit" class="btn btn-important">URLを保存</button></div>
+	</div>
+</form>
+<?php } ?>

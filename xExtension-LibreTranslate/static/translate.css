@@ -1,0 +1,29 @@
+.ltja-button {
+  margin-inline-start: .5em;
+  white-space: nowrap;
+}
+.flux_header .item .date:has(> .ltja-button) {
+  display: inline-block;
+  white-space: nowrap;
+}
+.titleAuthorSummaryDate > .ltja-button {
+  grid-area: date;
+  justify-self: end;
+}
+.ltja-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.ltja-status:not(:empty) {
+  margin: .5em;
+}
+.ltja-title {
+  pointer-events: none;
+}
+.ltja-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.flux_content .text[hidden] {
+  display: none;
+}
