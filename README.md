@@ -33,8 +33,6 @@ COPYFILE_DISABLE=1 tar --exclude='.DS_Store' --exclude='._*' -czf dist/xExtensio
 
 この手順は、公式DockerイメージのFreshRSS（コンテナ名 `freshrss`）と、英日モデルで翻訳できるLibreTranslate（コンテナ名 `libretranslate`）が稼働済みの場合を想定します。Tailscale Serve・nginxの設定は変更しません。
 
-旧版の **LibreTranslate Japanese** を使っている場合は、更新前に翻訳APIのURLと言語・翻訳対象の設定を控え、旧版を無効にしてください。新版の **LibreTranslate** を有効にしたら、控えた設定を入力します。
-
 1. `dist/xExtension-LibreTranslate.tar.gz` をラズパイに転送し、転送先のディレクトリで展開します。
 
    ```sh
@@ -52,7 +50,7 @@ COPYFILE_DISABLE=1 tar --exclude='.DS_Store' --exclude='._*' -czf dist/xExtensio
    sudo docker exec freshrss php -l /var/www/FreshRSS/extensions/xExtension-LibreTranslate/Controllers/LibreTranslateController.php
    ```
 
-3. **設定 → 機能拡張**で **LibreTranslate** を有効にします。以前の **Translate Google** は不要なら無効にします。
+3. **設定 → 機能拡張**で **LibreTranslate** を有効にします。
 4. LibreTranslateのホスト名やポートが異なる場合は、管理者で **LibreTranslate** の設定を開き、「翻訳APIのURL」にFreshRSSコンテナから接続できるURLを `/translate` まで入力して保存します。この設定は全ユーザーに適用されます。空欄で保存すると既定値の `http://libretranslate:5000/translate` に戻ります。
 5. 記事一覧で日付の横にある「翻訳」を押し、その記事のタイトルが日本語に切り替わることを確認します。
 
