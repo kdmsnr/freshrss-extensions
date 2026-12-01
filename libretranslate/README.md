@@ -32,16 +32,6 @@ FreshRSSの記事一覧で日付の横にある「翻訳」を押すと、選ん
 
 **設定 → ショートカット → 記事のアクション**で「記事を翻訳」に未使用のキー（例：`y`）を入力して保存します。記事一覧で記事を選び、そのキーを押すと、設定した翻訳対象が訳文に切り替わります。もう一度押すと原文に戻ります。初期設定は空欄です。割り当てを解除するには、欄を空にして保存します。
 
-## 配布ファイルの作成
-
-リポジトリのルートで次を実行すると、`libretranslate/dist/xExtension-LibreTranslate.tar.gz` ができます。
-
-```sh
-cd libretranslate
-mkdir -p dist
-COPYFILE_DISABLE=1 tar --exclude='.DS_Store' --exclude='._*' -czf dist/xExtension-LibreTranslate.tar.gz xExtension-LibreTranslate
-```
-
 ## 動作確認
 
 リポジトリのルートで次を実行します。
