@@ -6,7 +6,17 @@ LibreTranslateで記事のタイトルや本文を翻訳するFreshRSSの機能�
 
 FreshRSSサーバーから接続できるLibreTranslateと、FreshRSSのPHPで有効なcURL拡張が必要です。
 
-1. このリポジトリの `libretranslate/xExtension-LibreTranslate` フォルダーを、FreshRSSの `extensions/` ディレクトリにコピーします。
+1. DockerでFreshRSSを動かしている場合は、クローンしたリポジトリのルートから次を実行します。
+
+   ```sh
+   cd libretranslate
+   make install
+   ```
+
+   `make install` は `sudo docker cp` で、拡張を `freshrss` コンテナの `/var/www/FreshRSS/extensions/` にコピーします。別のコンテナやディレクトリに入れる場合は、たとえば `make install DEST=reader:/var/www/FreshRSS/extensions/` のようにコピー先を指定します。
+
+   FreshRSSを直接インストールしている場合は、`libretranslate/xExtension-LibreTranslate` フォルダーをFreshRSSの `extensions/` ディレクトリにコピーします。
+
 2. FreshRSSの **設定 → 機能拡張** で **LibreTranslate** を有効にします。
 3. 管理者として拡張機能の設定を開き、「翻訳APIのURL」に接続先のURLを `/translate` まで入力して保存します。既定値は `http://libretranslate:5000/translate` です。この設定は全ユーザーに適用されます。
 
