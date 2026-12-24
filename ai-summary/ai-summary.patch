@@ -1,0 +1,60 @@
+diff --git a/Controllers/AiSummaryController.php b/Controllers/AiSummaryController.php
+--- a/Controllers/AiSummaryController.php
++++ b/Controllers/AiSummaryController.php
+@@ -20,7 +20,5 @@
+ 	private int $requestTimeout = AiSummaryExtension::TIMEOUT_DEFAULT;
+ 
+-	private const MAX_CONTENT_LENGTH = 12000;
+-
+-	private const MIN_CONTENT_LENGTH = 200;
++	private const MAX_CONTENT_LENGTH = 50000;
+ 
+ 	private const DEFAULT_PROMPT = <<<'PROMPT'
+@@ -119,21 +117,14 @@
+ 		// --- Streaming phase (SSE) ---
+ 		$this->beginStreaming();
+ 
+-		$content = $this->extractText($entry->content());
+-
+-		// If RSS content is too short, fetch the full article from the original URL
+-		if (mb_strlen($content) < self::MIN_CONTENT_LENGTH) {
+-			$link = $entry->link();
+-			if ($link !== '') {
+-				$statusMsg = json_encode(['message' => 'Fetching full article…']);
+-				if (is_string($statusMsg)) {
+-					$this->sendEvent('status', $statusMsg);
+-				}
+-				$fetched = $this->fetchArticleContent($link);
+-				if ($fetched !== '') {
+-					$content = $fetched;
+-				}
+-			}
++		$link = $entry->link();
++		$content = '';
++		if ($link !== '') {
++			$this->sendEvent('status', '{"message":"Fetching full article…"}');
++			$content = $this->fetchArticleContent($link);
++		}
++		if (trim($content) === '') {
++			$content = $this->extractText($entry->content());
+ 		}
+ 
+ 		$content = mb_substr($content, 0, self::MAX_CONTENT_LENGTH);
+@@ -481,6 +472,17 @@
+ 	 * @param list<string> $headers
+ 	 */
+ 	private function curlStreamRequest(string $url, array $payload, array $headers, callable $lineHandler): void {
++		// Normalize both legacy and already patched OpenAI requests before encoding.
++		if (strcasecmp($url, 'https://api.openai.com/v1/chat/completions') === 0) {
++			unset($payload['max_tokens']);
++			$payload['max_completion_tokens'] = 8192;
++			$model = $payload['model'] ?? '';
++			if (isset($payload['reasoning_effort']) ||
++				(is_string($model) && preg_match('/^gpt-(?:5-nano|6(?:\.\d+)?-sol)(?:-|$)/', $model))) {
++				$payload['reasoning_effort'] = 'medium';
++			}
++		}
++
+ 		$ch = curl_init($url);
+ 		if ($ch === false) {
+ 			throw new \RuntimeException('Failed to initialize cURL');
