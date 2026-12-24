@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>Stay in Folder | FreshRSS shortcut tests</title>
+<nav id="aside_feed">
+  <section class="category active" id="c_1">
+    <div class="feed active">Feed A</div>
+    <div class="feed" hidden>Feed B</div>
+  </section>
+  <section class="category" id="c_2"><div class="feed">Feed C</div></section>
+</nav>
+<input type="search">
+<main id="stream">
+  <div class="flux">First</div>
+  <h2>Yesterday</h2>
+  <div class="flux">Last</div>
+  <footer></footer>
+</main>
+<pre id="results"></pre>
+<script>
+  window.context = {shortcuts: {next_entry: 'J'}};
+  let reachedFreshRSS;
+  document.addEventListener('keydown', () => { reachedFreshRSS = true; });
+</script>
+<script src="../xExtension-StayInFolder/static/stay-in-folder.js"></script>
+<script>
+  function check(label, blocked, options = {}, target = document.body) {
+    reachedFreshRSS = false;
+    const event = new KeyboardEvent('keydown', {key: 'j', bubbles: true, cancelable: true, ...options});
+    target.dispatchEvent(event);
+    const pass = reachedFreshRSS === !blocked && event.defaultPrevented === blocked;
+    document.querySelector('#results').textContent += (pass ? 'PASS ' : 'FAIL ') + label + '\n';
+    if (!pass) throw new Error(label);
+  }
+
+  const [first, last] = document.querySelectorAll('.flux');
+  const secondFeed = document.querySelector('.feed[hidden]');
+  check('初めの記事を選ぶ', false);
+  first.classList.add('current');
+  check('日付の区切りを越えて次の記事へ進む', false);
+  first.classList.remove('current');
+  last.classList.add('current');
+  check('非表示のフィードの先が別のフォルダなら止まる', true);
+  check('長押しでも止まる', true, {repeat: true});
+  check('次のフィードへ移る', false, {shiftKey: true, key: 'J'});
+  check('次のフォルダへ移る', false, {altKey: true});
+  check('前の記事に戻る', false, {key: 'k'});
+  check('検索欄に入力する', false, {}, document.querySelector('input'));
+  secondFeed.hidden = false;
+  check('同じフォルダの次のフィードへ進む', false);
+  const more = document.createElement('button');
+  more.id = 'load_more';
+  document.querySelector('footer').append(more);
+  check('続きの読み込み中はフィードを移らない', true);
+  more.remove();
+  document.querySelector('.feed.active').classList.remove('active');
+  check('フォルダ全体を開いたときも末尾で止まる', true);
+  window.context.shortcuts.next_entry = 'X';
+  check('別の操作に割り当てた j はそのまま通す', false);
+  window.context.shortcuts.next_entry = 'J';
+  document.querySelector('.category.active').removeAttribute('id');
+  check('メインストリームの操作は変えない', false);
+  document.querySelector('#results').textContent += 'OK';
+</script>
+</html>
