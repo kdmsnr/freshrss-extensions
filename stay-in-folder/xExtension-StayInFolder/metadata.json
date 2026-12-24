@@ -1,8 +1,8 @@
 {
   "name": "Stay in Folder",
   "author": "Local",
-  "description": "Stop at the last article in the current folder when navigating with j.",
-  "version": "1.0.0",
+  "description": "Keep j and k navigation within the current folder.",
+  "version": "1.1.0",
   "entrypoint": "StayInFolder",
   "type": "user"
 }

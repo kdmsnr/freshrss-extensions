@@ -3,7 +3,9 @@
 <meta charset="utf-8">
 <title>Stay in Folder | FreshRSS shortcut tests</title>
 <nav id="aside_feed">
+  <section class="category" id="c_0"><div class="feed">Previous folder</div></section>
   <section class="category active" id="c_1">
+    <div class="feed" hidden>Previous feed</div>
     <div class="feed active">Feed A</div>
     <div class="feed" hidden>Feed B</div>
   </section>
@@ -18,7 +20,7 @@
 </main>
 <pre id="results"></pre>
 <script>
-  window.context = {shortcuts: {next_entry: 'J'}};
+  window.context = {shortcuts: {next_entry: 'J', prev_entry: 'K'}};
   let reachedFreshRSS;
   document.addEventListener('keydown', () => { reachedFreshRSS = true; });
 </script>
@@ -34,10 +36,21 @@
   }
 
   const [first, last] = document.querySelectorAll('.flux');
-  const secondFeed = document.querySelector('.feed[hidden]');
+  const [previousFeed, secondFeed] = document.querySelectorAll('.feed[hidden]');
   check('初めの記事を選ぶ', false);
+  check('未選択の状態で k を押す', false, {key: 'k'});
   first.classList.add('current');
   check('日付の区切りを越えて次の記事へ進む', false);
+  check('非表示のフィードを飛ばして前のフォルダへ戻らない', true, {key: 'k'});
+  check('k を長押ししても先頭で止まる', true, {key: 'k', repeat: true});
+  check('Shift+k で前のフィードへ戻る', false, {key: 'K', shiftKey: true});
+  check('Alt+k はそのまま通す', false, {key: 'k', altKey: true});
+  check('検索欄に k を入力する', false, {key: 'k'}, document.querySelector('input'));
+  window.context.shortcuts.prev_entry = 'X';
+  check('別の操作に割り当てた k はそのまま通す', false, {key: 'k'});
+  window.context.shortcuts.prev_entry = 'K';
+  previousFeed.hidden = false;
+  check('同じフォルダの前のフィードへ戻る', false, {key: 'k'});
   first.classList.remove('current');
   last.classList.add('current');
   check('非表示のフィードの先が別のフォルダなら止まる', true);
@@ -52,8 +65,14 @@
   more.id = 'load_more';
   document.querySelector('footer').append(more);
   check('続きの読み込み中はフィードを移らない', true);
+  last.classList.remove('current');
+  first.classList.add('current');
+  check('続きの読み込み中も前のフィードへ戻れる', false, {key: 'k'});
   more.remove();
   document.querySelector('.feed.active').classList.remove('active');
+  check('フォルダ全体を開いたときも先頭で止まる', true, {key: 'k'});
+  first.classList.remove('current');
+  last.classList.add('current');
   check('フォルダ全体を開いたときも末尾で止まる', true);
   window.context.shortcuts.next_entry = 'X';
   check('別の操作に割り当てた j はそのまま通す', false);
